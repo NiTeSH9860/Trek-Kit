@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trek Kit</title>
+<style>
+:root{color-scheme:light dark;--bg:#f3f6f6;--ink:#10262e;--card:#fff;--line:#d5e0e2;--hero:#123c46;--go:#1f7a57;--need:#b84a12;--lime:#c8f169}
+@media (prefers-color-scheme:dark){:root{--bg:#0b171c;--ink:#e8f1f2;--card:#132329;--line:#29424a;--hero:#173f49;--go:#72d3a6;--need:#ffa36b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:46rem;margin:auto;padding:1rem}
+header{background:var(--hero);color:#fff;border-radius:24px;padding:1.75rem 1.5rem}
+h1{font-size:clamp(2.5rem,9vw,4rem);line-height:1;letter-spacing:-.04em;margin:0}
+.trip{display:flex;gap:.75rem;flex-wrap:wrap;margin:1.25rem 0}
+.trip label{flex:1;min-width:9rem;display:grid;gap:.25rem;font-size:.9rem}
+select,button{font:inherit;border:1px solid var(--line);border-radius:999px;padding:.65rem 1rem;background:var(--card);color:var(--ink);cursor:pointer}
+#bar{display:flex;gap:3px;height:.6rem}
+#bar i{flex:1;background:#ffffff38;border-radius:9px}
+#bar i.have{background:var(--lime)}
+#sum{font-weight:600;margin:.75rem 0 0}
+ul{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(13rem,1fr));gap:.6rem}
+li label{display:flex;gap:.75rem;align-items:center;height:100%;min-height:4.5rem;padding:.85rem 1rem;background:var(--card);border:1.5px solid var(--line);border-radius:16px;cursor:pointer}
+li label:has(:checked){border-color:var(--go);background:color-mix(in srgb,var(--go) 12%,var(--card))}
+input{width:1.35rem;height:1.35rem;flex:none;accent-color:var(--go)}
+li span{font-weight:600}
+small{display:block;font-weight:400;color:var(--need)}
+#rent{font-size:1.1rem;font-weight:600}
+footer{font-size:.85rem;opacity:.75}
+:focus-visible{outline:3px solid var(--need);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>Trek Kit</h1>
+<p>Pick your trek, tick what you own, and see what’s left to get.</p>
+<div class="trip">
+<label>Length <select id="days"><option value="3">3 days</option><option value="7" selected>7 days</option><option value="12">12 days</option></select></label>
+<label>Season <select id="season"><option value="spring">Spring</option><option value="monsoon">Monsoon</option><option value="autumn" selected>Autumn</option><option value="winter">Winter</option></select></label>
+</div>
+<div id="bar" aria-hidden="true"></div>
+<p id="sum" role="status"></p>
+</header>
+<ul id="list"></ul>
+<p id="rent"></p>
+<button id="clear">Clear my ticks</button>
+<footer><p>This is a packing aid with sample rental prices. It isn’t safety or medical advice.</p></footer>
+</main>
+<script src="gear.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let owned=new Set();
+try{owned=new Set(JSON.parse(localStorage.getItem("owned"))||[])}catch(e){}
+
+// The page and (later) the agents both use App.page
+window.App={page:{
+ getKit(){
+  const days=+$("days").value, season=$("season").value;
+  const items=GEAR.filter(g=>(!g.min||days>=g.min)&&(!g.s||g.s.includes(season)))
+   .map(g=>({id:g.id,name:g.name,qty:g.per?Math.min(g.per,days):1,owned:owned.has(g.id),rentPerDay:g.rent||null}));
+  return {days,season,items};
+ },
+ setTrip({days,season}){if(days)$("days").value=days;if(season)$("season").value=season;draw();return this.getKit()},
+ setOwned({id,value}){value?owned.add(id):owned.delete(id);save();draw();return this.getKit()},
+ clearOwned(){owned.clear();save();draw();return this.getKit()}
+}};
+
+function save(){try{localStorage.setItem("owned",JSON.stringify([...owned]))}catch(e){}}
+function draw(){
+ const {days,items}=App.page.getKit();
+ const need=items.filter(i=>!i.owned), rent=need.filter(i=>i.rentPerDay);
+ $("list").innerHTML=items.map(i=>`<li><label><input type="checkbox" data-id="${i.id}" ${i.owned?"checked":""}><span>${i.name}${i.qty>1?" × "+i.qty:""}${!i.owned&&i.rentPerDay?`<small>Rent NPR ${i.rentPerDay}/day</small>`:""}</span></label></li>`).join("");
+ $("bar").innerHTML=items.map(i=>`<i class="${i.owned?"have":""}"></i>`).join("");
+ $("sum").textContent=need.length?`You have ${items.length-need.length} of ${items.length}. ${need.length} still to get.`:"You have everything on this list.";
+ $("rent").textContent=rent.length?`Renting ${rent.length} missing items for ${days} days: about NPR ${rent.reduce((t,i)=>t+i.rentPerDay,0)*days} (sample).`:"";
+}
+$("list").onchange=e=>{App.page.setOwned({id:e.target.dataset.id,value:e.target.checked});document.querySelector(`[data-id="${e.target.dataset.id}"]`).focus()};
+$("days").onchange=$("season").onchange=draw;
+let armed;
+$("clear").onclick=()=>{
+ if(armed){App.page.clearOwned();armed=false;$("clear").textContent="Clear my ticks"}
+ else{armed=true;$("clear").textContent="Press again to clear"}
+};
+draw();
+</script>
+</body>
+</html>
