@@ -44,11 +44,14 @@ footer{font-size:.85rem;opacity:.75}
 </header>
 <ul id="list"></ul>
 <p id="rent"></p>
+<p><a id="shop" style="color:inherit;font-weight:600">Rent missing items at the demo shop →</a></p>
 <button id="clear">Clear my ticks</button>
 <footer><p>This is a packing aid with sample rental prices. It isn’t safety or medical advice.</p></footer>
 </main>
 <script src="gear.js"></script>
 <script>
+// Change this to the shop’s web address when you publish
+const SHOP="../trek-shop/index.html";
 const $=id=>document.getElementById(id);
 let owned=new Set();
 try{owned=new Set(JSON.parse(localStorage.getItem("owned"))||[])}catch(e){}
@@ -74,6 +77,8 @@ function draw(){
  $("bar").innerHTML=items.map(i=>`<i class="${i.owned?"have":""}"></i>`).join("");
  $("sum").textContent=need.length?`You have ${items.length-need.length} of ${items.length}. ${need.length} still to get.`:"You have everything on this list.";
  $("rent").textContent=rent.length?`Renting ${rent.length} missing items for ${days} days: about NPR ${rent.reduce((t,i)=>t+i.rentPerDay,0)*days} (sample).`:"";
+ $("shop").hidden=!rent.length;
+ $("shop").href=`${SHOP}#items=${rent.map(i=>i.id)}&days=${days}`;
 }
 $("list").onchange=e=>{App.page.setOwned({id:e.target.dataset.id,value:e.target.checked});document.querySelector(`[data-id="${e.target.dataset.id}"]`).focus()};
 $("days").onchange=$("season").onchange=draw;
